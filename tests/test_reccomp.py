@@ -1,6 +1,8 @@
 # -*- coding: UTF-8 -*-
 import hashlib
+import gzip
 import io
+import logging
 import os
 import signal
 import subprocess
@@ -196,6 +198,52 @@ def test_interrupt(inputs, monkeypatch):
     check(d.files, inputs)
 
 
+def test_interrupt_during_first_round(inputs, monkeypatch):
+    def _compress(archive, files, fmt):
+        os.kill(os.getpid(), signal.SIGINT)
+        raise PatoolError("killed")
+    monkeypatch.setattr(compressor, "compress", _compress)
+    c = Compressor(inputs, delete=True)
+    assert c.interrupted and c.rounds == 0 and c.archive is None
+    assert os.listdir(".") == [] and all(os.path.exists(p) for p in inputs)
+
+
+def test_unrecognized_archives_are_discarded(inputs, monkeypatch):
+    """ An archive whose format is not the expected one could not be decompressed. """
+    def _compress(archive, files, fmt):
+        base.compress(archive, files, "tar")
+    monkeypatch.setattr(compressor, "compress", _compress)
+    c = Compressor(inputs, formats="zip,tar", rounds=3, fix=True)
+    assert set(c._used_formats) == {"tar"}
+
+
+@pytest.mark.parametrize("error", [None, FileNotFoundError("tool"), subprocess.CalledProcessError(1, "tool")])
+def test_tool_errors(tmp_path, monkeypatch, error):
+    """ Errors of the tools are turned to PatoolError, as well as a missing result. """
+    def _create_archive(archive, filenames, format=None, **kwargs):
+        if error:
+            raise error
+    monkeypatch.setattr(base.patoolib, "create_archive", _create_archive)
+    with pytest.raises(PatoolError):
+        base.compress(str(tmp_path / "a.zip"), ["f"], "zip")
+
+
+@pytest.mark.parametrize("public", [True, False])
+def test_patool_versions(monkeypatch, public):
+    """ The format is given through the public function if it supports this (Patool 5), the private one otherwise. """
+    called = []
+
+    def _new(archive, outdir=None, format=None, **kwargs):
+        called.append(("new", format))
+
+    def _old(archive, outdir=None, **kwargs):
+        called.append(("old", None))
+    monkeypatch.setattr(base.patoolib, "extract_archive", _new if public else _old)
+    monkeypatch.setattr(base.patoolib, "_extract_archive", lambda a, format=None, **kw: called.append(("_", format)))
+    base.decompress("a", "out", "zip")
+    assert called == [("new" if public else "_", "zip")]
+
+
 def test_thread(inputs):
     result = []
     t = threading.Thread(target=lambda: result.append(Decompressor(Compressor(inputs, rounds=2).archive).rounds))
@@ -214,13 +262,15 @@ def test_not_an_archive(inputs):
 
 def test_existing_files_are_kept(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    make_zip("a.zip", **{'same.txt': "same", 'other.txt': "new", 'sub__f.txt': "sub", 'link__g.txt': "g"})
+    make_zip("a.zip", **{'same.txt': "same", 'other.txt': "new", 'sub__f.txt': "sub", 'link__g.txt': "g",
+                         'link__new__h.txt': "h", 'file__i.txt': "i"})
     os.mkdir("elsewhere")
     os.symlink("elsewhere", "link")
+    open("file", 'w').write("not a folder")
     open("same.txt", 'w').write("same")
     open("other.txt", 'w').write("old")
     d = Decompressor("a.zip")
-    assert set(d.files) == {"same.txt", "other-1.txt", "sub/f.txt", "g.txt"}
+    assert set(d.files) == {"same.txt", "other-1.txt", "sub/f.txt", "g.txt", "h.txt", "i.txt"}
     assert open("other.txt").read() == "old" and open("other-1.txt").read() == "new"
     assert os.listdir("elsewhere") == []
 
@@ -233,6 +283,63 @@ def test_multiple_archives(tmp_path, monkeypatch):
     d = Decompressor("a.zip")
     assert d.rounds == 3 and d.data == b""
     assert {k: v[1] for k, v in d.files.items()} == {'f.txt': 1, 'f-1.txt': 1, 'same.txt': 2, 'empty.txt': 1}
+
+
+def test_display(tmp_path, monkeypatch, caplog):
+    monkeypatch.chdir(tmp_path)
+    make_zip("a.zip", **{'1.txt': "some text", '2.bin': b"\xff\xfe", '3.bin': b"\x01" * 10, '4.txt': ""})
+    with caplog.at_level(logging.INFO):
+        Decompressor("a.zip", display=True)
+    assert [m for m in caplog.messages if ":" not in m] == \
+           ["some text", "<<< Non-printable content >>>", "<<< Non-printable content >>>", ""]
+
+
+def test_silent_and_temp_dir(inputs, tmp_path, caplog, capsys):
+    parent = tmp_path / "new" / "temp"
+    with caplog.at_level(logging.INFO):
+        c = Compressor(inputs, rounds=2, silent=True, temp_dir=str(parent))
+        Decompressor(c.archive, silent=True, temp_dir=str(parent))
+    assert caplog.messages == [] and capsys.readouterr().out == ""
+    assert os.listdir(parent) == []
+
+
+def test_partial_extraction(tmp_path, monkeypatch):
+    """ What could be extracted from a damaged archive is used, but the archive is kept. """
+    monkeypatch.chdir(tmp_path)
+    make_zip("a.zip", f="x")
+
+    def _decompress(archive, outdir, fmt):
+        base.decompress(archive, outdir, fmt)
+        raise PatoolError("trailing garbage")
+    monkeypatch.setattr("reccomp.decompressor.decompress", _decompress)
+    d = Decompressor("a.zip", delete=True)
+    assert d.rounds == 1 and set(d.files) == {"f"} and os.path.exists("a.zip")
+
+
+def test_empty_archive(tmp_path, monkeypatch, caplog):
+    monkeypatch.chdir(tmp_path)
+    with tarfile.open("a.tar", 'w') as t:
+        i = tarfile.TarInfo("folder")
+        i.type, i.mode = tarfile.DIRTYPE, 0o755
+        t.addfile(i)
+    d = Decompressor("a.tar")
+    assert d.rounds == 1 and d.files == {}
+    assert "No file found in tar archive 'a.tar'" in caplog.messages
+
+
+def test_interrupted_decompression(tmp_path, monkeypatch):
+    """ The archives that are still to be decompressed are output as is. """
+    monkeypatch.chdir(tmp_path)
+    nested = gzip.compress(b"content")
+    make_zip("a.zip", one=nested, two=nested + b"\0")
+
+    def _decompress(archive, outdir, fmt):
+        base.decompress(archive, outdir, fmt)
+        os.kill(os.getpid(), signal.SIGINT)
+    monkeypatch.setattr("reccomp.decompressor.decompress", _decompress)
+    d = Decompressor("a.zip", delete=True)
+    assert d.interrupted and d.rounds == 1 and set(d.files) == {"one", "two"}
+    assert open("one", 'rb').read() == nested and os.path.exists("a.zip")
 
 
 def test_shell_archives_are_not_executed(tmp_path, monkeypatch):
@@ -299,3 +406,4 @@ def test_command_line_tools(inputs):
     assert set(os.listdir(".")) == {"file1.txt", "file2.bin"}
     assert _run("rec_decomp", "file1.txt").returncode == 1
     assert _run("rec_comp", "file1.txt", "-f", "bad").returncode == 2
+    assert _run("rec_decomp", "does-not-exist").returncode == 2

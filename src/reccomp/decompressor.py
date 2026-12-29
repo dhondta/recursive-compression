@@ -157,12 +157,13 @@ class Decompressor(Base):
         folder = os.path.dirname(name)
         # refuse to write through an existing link or file that stands in the way of a subfolder
         if folder:
+            parent = os.path.join(cwd, folder)
             try:
-                os.makedirs(os.path.join(cwd, folder), exist_ok=True)
+                # check for links first, as makedirs would create subfolders through them
+                if os.path.realpath(parent) != parent:
+                    raise NotADirectoryError(parent)
+                os.makedirs(parent, exist_ok=True)
             except OSError:
-                pass
-            if not os.path.isdir(os.path.join(cwd, folder)) or \
-               os.path.realpath(os.path.join(cwd, folder)) != os.path.join(cwd, folder):
                 name = os.path.basename(name)
         (root, ext), i, relpath = os.path.splitext(name), 0, name
         while os.path.lexists(os.path.join(cwd, relpath)):
