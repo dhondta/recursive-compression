@@ -1,133 +1,78 @@
+<p align="center" id="top"><img src="https://github.com/dhondta/recursive-compression/raw/main/docs/pages/img/logo.png"></p>
+<h1 align="center">Recursive Compression</h1>
+<h3 align="center">Recursively (de)compress nested archives.</h3>
+
 [![PyPi](https://img.shields.io/pypi/v/recursive-compression.svg)](https://pypi.python.org/pypi/recursive-compression/)
 [![Python Versions](https://img.shields.io/pypi/pyversions/recursive-compression.svg)](https://pypi.python.org/pypi/recursive-compression/)
-[![Platform](https://img.shields.io/badge/platform-linux-yellow.svg)](https://pypi.python.org/pypi/recursive-compression/)
-[![Known Vulnerabilities](https://snyk.io/test/github/dhondta/recursive-compression/badge.svg?targetFile=requirements.txt)](https://snyk.io/test/github/dhondta/recursive-compression?targetFile=requirements.txt)
+[![Build Status](https://github.com/dhondta/recursive-compression/actions/workflows/python-package.yml/badge.svg)](https://github.com/dhondta/recursive-compression/actions/workflows/python-package.yml)
+[![Security](https://github.com/dhondta/recursive-compression/actions/workflows/security.yml/badge.svg)](https://github.com/dhondta/recursive-compression/actions/workflows/security.yml)
+[![Coverage Status](https://raw.githubusercontent.com/dhondta/recursive-compression/coverage-badge/docs/coverage.svg)](#)
 [![License](https://img.shields.io/pypi/l/recursive-compression.svg)](https://pypi.python.org/pypi/recursive-compression/)
 
+This package provides two tools, `rec-comp` and `rec-decomp`, that recursively compress files to nested archives and decompress them, using the many formats supported by [Patool](https://github.com/wummel/patool). It is built with [Tinyscript](https://github.com/dhondta/python-tinyscript).
 
-## Introduction
+## :floppy_disk: Installation
 
-This tool relies on [Tinyscript](https://github.com/dhondta/tinyscript/) and allows to recursively (de)compress nested archives according to various decompression algorithms implemented in [Patool](https://github.com/wummel/patool).
-
-
-## Installation
-
-```session
+```console
 $ pip install recursive-compression
 ```
 
-> **Behind a proxy ?**
-> 
-> Do not forget to add option `--proxy=http://[user]:[pwd]@[host]:[port]` to your pip command.
+It requires Python 3.10 or later, on Linux, and the `file` command. The usable formats depend on the archiving tools installed on the system, for example:
 
-
-## Quick Start
-
-### Compression
-
-```session
-$ rec-comp -h
-usage: rec-comp [-c CHARSET] [-d] [-n NCHARS] [-r ROUNDS] [-h] [-p] [--stats]
-                [--timings] [-v]
-                files [files ...]
-
-RecComp v3.0
-Author   : Alexandre D'Hondt
-Copyright: © 2019 A. D'Hondt
-License  : GNU Affero General Public License v3.0
-
-This tool allows to recursively compress an archive relying on Patool, a Python
- library supporting various archive formats.
-
-Note: Password-protected compression is not supported.
-
-positional arguments:
-  files                 files to be archived
-
-optional arguments:
-  -c CHARSET            character set of random archive name (default: abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789)
-  -d                    delete input files (default: False)
-  -f FORMATS            compression algorithms (default: all)
-  -n NCHARS             length of random archive name (default: 8)
-  -r ROUNDS, --rounds ROUNDS
-                        number of compression rounds (default: 10)
-  --reverse             reverse byte order (default: False)
-
-data options:
-  --data DATA           data to be embedded (default: None)
-  --chunks CHUNKS       number of chunks the data should be split in (default: 10)
-
-extra arguments:
-  -h, --help            show this help message and exit
-  -p, --progress        progress mode (default: False)
-  -v, --verbose         verbose mode (default: False)
-
-timing arguments:
-  --stats               display execution time stats at exit (default: False)
-  --timings             display time stats during execution (default: False)
-
-Usage examples:
-  rec-comp file1 file2 file3 -r 10
-  rec-comp file -c abcd -n 10
-  rec-comp -p
-
+```console
+$ sudo apt install arj cpio file lrzip lz4 lzip lzop ncompress p7zip-full rzip zstd
 ```
 
-```session
-$ rec-comp file1 file2 file3 -r 10 -p
-100%|██████████| 10/10 [00:05<00:00,  1.94it/s]
-12:34:56 [INFO] Rounds:  10
+## :sunglasses: Usage
+
+Compress files with 10 rounds of randomly chosen algorithms, hiding some data in the nested archives:
+
+```console
+$ rec-comp file1 file2 -r 10 --data "a secret"
+12:34:56 [INFO] Rounds : 10
+12:34:56 [INFO] Algos  : 7
 12:34:56 [INFO] Archive: Vdpxp8Qy
-
 ```
 
+Decompress the archive down to the original files:
 
-### Decompression
-
-```session
-$ rec-decomp -h
-usage: rec-decomp [-d] [-p] [-h] [--stats] [--timings] [-v] archive
-
-RecDecomp v3.0
-Author   : Alexandre D'Hondt
-Copyright: © 2019 A. D'Hondt
-License  : GNU Affero General Public License v3.0
-Training : ZSIS CTF - Trivia - Shining (4 points)
-
-This tool allows to recursively decompress an archive relying on Patool, a
- Python library supporting various archive formats.
-
-Note: Password-protected compression is not supported yet. If the tool freezes
-       while decompressing, it may be necessary to press enter to submit a blank
-       password, which will stop decompression.
-
-positional arguments:
-  archive        input archive
-
-optional arguments:
-  -d             delete input archive (default: False)
-  -p             print resulting file, if possible (default: False)
-
-extra arguments:
-  -h, --help     show this help message and exit
-  -v, --verbose  verbose mode (default: False)
-
-timing arguments:
-  --stats        display execution time stats at exit (default: False)
-  --timings      display time stats during execution (default: False)
-
-Usage examples:
-  rec-decomp archive.zip
-  rec-decomp archive.zip -d
-
+```console
+$ rec-decomp Vdpxp8Qy
+12:34:56 [INFO] Rounds : 10
+12:34:56 [INFO] Algos  : 7
+12:34:56 [INFO] Files  :
+- file1 (4f79457b1ce1e1864cbcfa9b207a3cae6a13d44bb72dd163472f9dd83abdf6c9)
+- file2 (693a587d4beed392abbc420d1fac17aa9846255c51838131bf65a3cd60ef008f)
+12:34:56 [INFO] Data   : a secret
 ```
 
-```session
-$ rec-decomp Vdpxp8Qy 
-12:34:56 [INFO] Rounds: 10
-12:34:56 [INFO] Files :
-- file1 (8d5e08e1bbc49f59b208e0288e220ac0fc336ac0779852cb823c910ae03b5bc4)
-- file2 (9f07ec2f89cbec2696574d26238a2d876cfe1249909cc5de2f171ae9ede3e475)
-- file3 (60bf2a298af8b71b7fcc0e726c4f75d78c73949c9562cf0c1a2bbeadeeca8ee4)
+Other examples:
 
+```console
+$ rec-comp file -f 7z,tar,xz --no-error   # select the formats and check each archive
+$ rec-comp file -c abcd -n 10 --reverse   # tune the archive name and reverse its bytes
+$ rec-decomp archive.zip -p               # display the resulting files, if printable
 ```
+
+> [!WARNING]
+> Extracting a shell archive executes the code it contains. `rec-decomp` leaves these as is, unless `--unsafe` is used.
+
+From Python:
+
+```python
+from reccomp import Compressor, Decompressor
+
+c = Compressor(["file1", "file2"], rounds=5)
+d = Decompressor(c.archive)
+print(d.rounds, d.files)
+```
+
+## :books: Documentation
+
+- [Installation](https://github.com/dhondta/recursive-compression/blob/main/docs/pages/installation.md)
+- Command-line tools: [`rec-comp`](https://github.com/dhondta/recursive-compression/blob/main/docs/pages/cli/rec-comp.md), [`rec-decomp`](https://github.com/dhondta/recursive-compression/blob/main/docs/pages/cli/rec-decomp.md)
+- [Python API](https://github.com/dhondta/recursive-compression/blob/main/docs/pages/api.md)
+- [How it works](https://github.com/dhondta/recursive-compression/blob/main/docs/pages/internals.md)
+- [Contributing](https://github.com/dhondta/recursive-compression/blob/main/docs/pages/contributing.md)
+
+<p align="center"><a href="#top"><img src="https://img.shields.io/badge/Back%20to%20top--lightgrey?style=social" alt="Back to top" height="20"/></a></p>
