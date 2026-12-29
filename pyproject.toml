@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=70.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.coverage.run]
+source = ["reccomp"]
+
+[tool.coverage.report]
+# the command-line tools are tested in subprocesses
+omit = ["src/reccomp/rec_*.py"]
+exclude_lines = [
+  'pragma: no cover',
+  'if.*?__name__.*?==.*?.__main__.:',
+]
+
+[tool.setuptools.dynamic]
+version = {attr = "reccomp.__info__.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["*.txt"]
+
+[project]
+name = "recursive-compression"
+authors = [
+  {name="Alexandre D'Hondt", email="alexandre.dhondt@gmail.com"},
+]
+description = "Tools for recursively (de)compressing nested archives using multiple algorithms (bzip2, rar, lzma, ...)"
+license = {file = "LICENSE"}
+keywords = ["tinyscript", "patool", "tool", "compression", "decompression", "steganography", "bzip2", "tar", "rar", "xz", "arj", "lzma", "gzip", "7z", "zip"]
+requires-python = ">=3.10,<4"
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security :: Cryptography",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Topic :: System :: Archiving :: Compression",
+]
+dependencies = [
+  "patool>=3.1",
+  "tinyscript>=2.0.2",
+]
+dynamic = ["version"]
+
+[project.readme]
+file = "README.md"
+content-type = "text/markdown"
+
+[project.urls]
+homepage = "https://github.com/dhondta/recursive-compression"
+issues = "https://github.com/dhondta/recursive-compression/issues"
+repository = "https://github.com/dhondta/recursive-compression"
+
+[project.scripts]
+rec-comp = "reccomp.rec_comp:main"
+rec-decomp = "reccomp.rec_decomp:main"
