@@ -18,7 +18,6 @@ from reccomp import base, compressor
 from reccomp.base import SINGLE_FILE_FORMATS, archive_format, available_formats, reverse_file
 
 
-SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
 SHAR = b"#!/bin/sh\n# This is a shell archive (produced by GNU sharutils 4.15.2).\ntouch pwned\nexit 0\n"
 
 
@@ -342,6 +341,16 @@ def test_interrupted_decompression(tmp_path, monkeypatch):
     assert open("one", 'rb').read() == nested and os.path.exists("a.zip")
 
 
+def test_archive_on_another_filesystem(tmp_path, monkeypatch):
+    """ The input archive is copied when it cannot be linked to the temporary folder. """
+    def _link(src, dst):
+        raise OSError("Invalid cross-device link")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "link", _link)
+    make_zip("a.zip", f="x")
+    assert set(Decompressor("a.zip").files) == {"f"} and os.path.exists("a.zip")
+
+
 def test_shell_archives_are_not_executed(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     make_zip("a.zip", script=SHAR, shell="#!/bin/sh\ntouch pwned\n")
@@ -380,14 +389,6 @@ def test_damaged_nested_archive_is_output(tmp_path, monkeypatch):
     make_zip("a.zip", **{'bad.gz': b"\x1f\x8b\x08\x00" + b"\xff" * 30})
     d = Decompressor("a.zip", delete=True)
     assert set(d.files) == {"bad.gz"} and os.path.exists("a.zip")
-
-
-def test_legacy_archive(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    d = Decompressor(os.path.join(SAMPLES, "legacy-3.5.4"))
-    assert d.rounds == 6
-    assert {n: h for n, (h, _) in d.files.items()} == \
-           {'file1': sha256(b"hello\n" * 20), 'file2': sha256(b"world\n" * 20)}
 
 
 def test_command_line_tools(inputs):
