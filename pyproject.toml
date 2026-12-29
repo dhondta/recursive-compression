@@ -7,10 +7,10 @@ pythonpath = ["src"]
 
 [tool.coverage.run]
 source = ["reccomp"]
+# also measure the command-line tools, which are tested in subprocesses
+patch = ["subprocess"]
 
 [tool.coverage.report]
-# the command-line tools are tested in subprocesses
-omit = ["src/reccomp/rec_*.py"]
 exclude_lines = [
   'pragma: no cover',
   'if.*?__name__.*?==.*?.__main__.:',
@@ -57,6 +57,7 @@ file = "README.md"
 content-type = "text/markdown"
 
 [project.urls]
+documentation = "https://recursive-compression.readthedocs.io/en/latest/"
 homepage = "https://github.com/dhondta/recursive-compression"
 issues = "https://github.com/dhondta/recursive-compression/issues"
 repository = "https://github.com/dhondta/recursive-compression"

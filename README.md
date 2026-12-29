@@ -4,6 +4,7 @@
 
 [![PyPi](https://img.shields.io/pypi/v/recursive-compression.svg)](https://pypi.python.org/pypi/recursive-compression/)
 [![Python Versions](https://img.shields.io/pypi/pyversions/recursive-compression.svg)](https://pypi.python.org/pypi/recursive-compression/)
+[![Read The Docs](https://readthedocs.org/projects/recursive-compression/badge/?version=latest)](https://recursive-compression.readthedocs.io/en/latest/?badge=latest)
 [![Build Status](https://github.com/dhondta/recursive-compression/actions/workflows/python-package.yml/badge.svg)](https://github.com/dhondta/recursive-compression/actions/workflows/python-package.yml)
 [![Security](https://github.com/dhondta/recursive-compression/actions/workflows/security.yml/badge.svg)](https://github.com/dhondta/recursive-compression/actions/workflows/security.yml)
 [![Coverage Status](https://raw.githubusercontent.com/dhondta/recursive-compression/coverage-badge/docs/coverage.svg)](#)

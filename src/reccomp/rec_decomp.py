@@ -1,7 +1,7 @@
 # -*- coding: UTF-8 -*-
 from tinyscript import *
 
-from reccomp import Decompressor, InvalidInput
+from reccomp import Decompressor
 from reccomp.__info__ import *
 
 
@@ -23,11 +23,7 @@ def main():
     parser.add_argument("--unsafe", action="store_true",
                         help="also extract shell archives, which EXECUTES the code they contain")
     initialize(add_time=True)
-    try:
-        d = Decompressor(args.archive, display=args.display, delete=args.delete, unsafe=args.unsafe, logger=logger)
-    except InvalidInput as e:
-        logger.error(str(e))
-        sys.exit(2)
+    d = Decompressor(args.archive, display=args.display, delete=args.delete, unsafe=args.unsafe, logger=logger)
     sys.exit(0 if d.rounds > 0 and not d.interrupted else 1)
 
 
